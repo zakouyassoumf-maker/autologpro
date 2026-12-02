@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>AutoLogPro — Vehicle Maintenance, VIN & Parts Tracker</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-alt: #1f242d; --border: #2c3340;
+    --text: #eef2f7; --muted: #9aa4b2; --accent: #f97316; --accent-hover: #ea580c;
+    --ok: #22c55e; --warn: #eab308; --danger: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.4px; }
+  .brand span { color: var(--accent); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, select, input, textarea {
+    background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; font-size: 0.92rem;
+  }
+  button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+  button:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger { color: var(--danger); }
+  main { max-width: 1120px; margin: 18px auto; padding: 0 14px 60px; display: grid; gap: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-value { font-size: 1.4rem; font-weight: 800; margin-top: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1.5fr; gap: 16px; }
+  @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+  h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
+  label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .vin-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .vin-bar input { flex: 1; min-width: 180px; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+  .badge-ok { background: rgba(34,197,94,0.16); color: var(--ok); }
+  .badge-warn { background: rgba(234,179,8,0.16); color: var(--warn); }
+  .badge-due { background: rgba(239,68,68,0.18); color: var(--danger); }
+  .muted { color: var(--muted); font-size: 0.8rem; }
+  .empty { text-align: center; padding: 24px 12px; color: var(--muted); }
+  .store-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AutoLog<span>Pro</span></div>
+  <div class="toolbar">
+    <select id="vehicleSelect" aria-label="Active Vehicle"></select>
+    <button onclick="addVehicle()">+ Vehicle</button>
+    <button onclick="updateOdometer()">Odometer</button>
+    <button onclick="exportCSV()">CSV</button>
+    <button onclick="exportJSON()">Backup</button>
+    <button onclick="document.getElementById('importFile').click()">Restore</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+  </div>
+</header>
+
+<main>
+  <section class="stats">
+    <div class="card"><div class="stat-label">Active Vehicle</div><div class="stat-value" id="statVehicle">—</div><div class="muted" id="statSpecs"></div></div>
+    <div class="card"><div class="stat-label">Odometer</div><div class="stat-value" id="statOdo">0</div><div class="muted" id="statUnit">miles</div></div>
+    <div class="card"><div class="stat-label">Total Spend</div><div class="stat-value" id="statSpend">$0.00</div><div class="muted" id="statCount">0 records</div></div>
+    <div class="card"><div class="stat-label">Next Service</div><div class="stat-value" id="statNext">All Clear</div><div class="muted" id="statNextSub">No overdue intervals</div></div>
+  </section>
+
+  <section class="card">
+    <h2>VIN Decoder, Safety Recalls & Compatible Parts Finder</h2>
+    <div class="vin-bar">
+      <input type="text" id="vinInput" maxlength="17" placeholder="Enter 17-character VIN (e.g. 1FTPW14V87FA...)">
+      <button class="btn-primary" onclick="decodeVIN()">Decode VIN & Check Recalls</button>
+    </div>
+    <div id="vinStatus" class="muted" style="margin-top:8px;"></div>
+    <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+      <label>Find Compatible Parts for Active Vehicle:</label>
+      <div class="vin-bar" style="margin-top:6px;">
+        <select id="partSelect">
+          <option value="Oil Filter">Oil Filter & Engine Oil</option>
+          <option value="Brake Pads and Rotors">Brake Pads & Rotors</option>
+          <option value="Spark Plugs and Ignition Coils">Spark Plugs & Coils</option>
+          <option value="Serpentine Belt">Serpentine Belt</option>
+          <option value="Battery">Car Battery</option>
+          <option value="Alternator">Alternator</option>
+          <option value="Steering Rack and Pinion">Steering Rack & Pinion</option>
+          <option value="Air Filter and Cabin Filter">Air & Cabin Filters</option>
+          <option value="Wiper Blades">Wiper Blades</option>
+        </select>
+        <div class="store-btns">
+          <button onclick="openPartStore('rockauto')">RockAuto</button>
+          <button onclick="openPartStore('autozone')">AutoZone</button>
+          <button onclick="openPartStore('oreilly')">O'Reilly</button>
+          <button onclick="openPartStore('amazon')">Amazon Garage</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <h2>Log Maintenance / Repair</h2>
+      <form id="logForm" onsubmit="saveLog(event)">
+        <div class="row-2">
+          <div class="field"><label>Date</label><input type="date" id="logDate" required></div>
+          <div class="field"><label>Odometer</label><input type="number" id="logMileage" min="0" required placeholder="142500"></div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Category</label>
+            <select id="logCategory">
+              <option>Oil & Filter Change</option>
+              <option>Brakes & Rotors</option>
+              <option>Tires & Alignment</option>
+              <option>Transmission / Diff Fluid</option>
+              <option>Steering & Suspension</option>
+              <option>Battery & Electrical</option>
+              <option>Engine / Cooling</option>
+              <option>Other / Custom</option>
+            </select>
+          </div>
+          <div class="field"><label>Cost ($)</label><input type="number" id="logCost" step="0.01" min="0" value="0.00"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Parts / Fluid Spec</label><input type="text" id="logParts" placeholder="5W-30 Full Synthetic"></div>
+          <div class="field"><label>Next Due (+ mi/km)</label><input type="number" id="logInterval" min="0" placeholder="5000"></div>
+        </div>
+        <div class="field"><label>Notes / Torque / Part #</label><textarea id="logNotes" rows="2" placeholder="Part numbers, torque specs..."></textarea></div>
+        <button type="submit" class="btn-primary" style="width:100%">+ Save Service Record</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <h2 style="margin:0">Service History</h2>
+        <input type="text" id="searchBox" placeholder="Filter records..." oninput="render()" style="max-width:220px">
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Date / Odo</th><th>Service</th><th>Next Due</th><th>Cost</th><th></th></tr></thead>
+          <tbody id="logTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+const STORAGE_KEY = "autologpro_data_v2";
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
+  activeId: "v1",
+  vehicles: [
+    { id: "v1", name: "Daily Driver", yearMakeModel: "Custom Vehicle", vin: "", engine: "", unit: "mi", odometer: 0, logs: [] }
+  ]
+};
+
+function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function getActive() { return state.vehicles.find(v => v.id === state.activeId) || state.vehicles[0]; }
+
+function addVehicle() {
+  const name = prompt("Vehicle Year Make Model (e.g. 2012 Volvo XC60 3.2L):");
+  if (!name || !name.trim()) return;
+  const odo = parseInt(prompt("Current odometer reading:", "0") || "0", 10) || 0;
+  const unit = (prompt("Distance unit (mi or km):", "mi") || "mi").toLowerCase() === "km" ? "km" : "mi";
+  const id = "v_" + Date.now();
+  state.vehicles.push({ id, name: name.trim(), yearMakeModel: name.trim(), vin: "", engine: "", unit, odometer: odo, logs: [] });
+  state.activeId = id;
+  persist();
+  render();
+}
+
+function updateOdometer() {
+  const v = getActive();
+  const next = parseInt(prompt(`Update odometer for ${v.name} (${v.unit}):`, v.odometer), 10);
+  if (!isNaN(next) && next >= 0) { v.odometer = next; persist(); render(); }
+}
+
+async function decodeVIN() {
+  const vin = document.getElementById("vinInput").value.trim().toUpperCase();
+  const status = document.getElementById("vinStatus");
+  if (vin.length !== 17) { status.textContent = "Please enter a valid 17-character VIN."; return; }
+  status.textContent = "Decoding VIN & checking NHTSA safety recalls...";
+  try {
+    const res = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/decodevinvalues/${vin}?format=json`);
+    const data = await res.json();
+    const r = data.Results && data.Results[0];
+    if (!r || !r.Make) { status.textContent = "Could not decode VIN. Check characters and try again."; return; }
+    const ymm = `${r.ModelYear} ${r.Make} ${r.Model}`.trim();
+    const eng = [r.DisplacementL ? r.DisplacementL + "L" : "", r.EngineCylinders ? r.EngineCylinders + " cyl" : "", r.DriveType || ""].filter(Boolean).join(" • ");
+    const v = getActive();
+    v.name = ymm;
+    v.yearMakeModel = ymm;
+    v.vin = vin;
+    v.engine = eng;
+    persist();
+    render();
+
+    let recallText = "No open recall data found.";
+    try {
+      const recRes = await fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(r.Make)}&model=${encodeURIComponent(r.Model)}&modelYear=${encodeURIComponent(r.ModelYear)}`);
+      const recData = await recRes.json();
+      const count = recData.Count || 0;
+      recallText = count > 0 ? `⚠️ ${count} NHTSA recall(s) on file for ${ymm}.` : `✅ 0 open NHTSA recalls listed for ${ymm}.`;
+    } catch {}
+    status.textContent = `Decoded: ${ymm} (${eng || "Standard"}) | VIN saved. ${recallText}`;
+  } catch {
+    status.textContent = "Network error — connect online to decode VINs.";
+  }
+}
+
+function openPartStore(store) {
+  const v = getActive();
+  const part = document.getElementById("partSelect").value;
+  const query = encodeURIComponent(`${v.yearMakeModel || v.name} ${v.engine || ""} ${part}`.trim());
+  const urls = {
+    rockauto: `https://www.rockauto.com/en/partsearch/?parttype=${encodeURIComponent(part)}`,
+    autozone: `https://www.autozone.com/searchresult?searchText=${query}`,
+    oreilly: `https://www.oreillyauto.com/search?q=${query}`,
+    amazon: `https://www.amazon.com/s?k=${query}`
+  };
+  window.open(urls[store], "_blank");
+}
+
+function saveLog(e) {
+  e.preventDefault();
+  const v = getActive();
+  const mileage = parseInt(document.getElementById("logMileage").value, 10) || 0;
+  const interval = parseInt(document.getElementById("logInterval").value, 10) || 0;
+  v.logs.unshift({
+    id: "l_" + Date.now(),
+    date: document.getElementById("logDate").value,
+    mileage,
+    category: document.getElementById("logCategory").value,
+    cost: parseFloat(document.getElementById("logCost").value) || 0,
+    parts: document.getElementById("logParts").value.trim(),
+    interval,
+    dueMileage: interval > 0 ? mileage + interval : 0,
+    notes: document.getElementById("logNotes").value.trim()
+  });
+  if (mileage > v.odometer) v.odometer = mileage;
+  persist();
+  e.target.reset();
+  document.getElementById("logDate").valueAsDate = new Date();
+  document.getElementById("logMileage").value = v.odometer;
+  render();
+}
+
+function deleteLog(id) {
+  if (!confirm("Delete this service record?")) return;
+  const v = getActive();
+  v.logs = v.logs.filter(l => l.id !== id);
+  persist();
+  render();
+}
+
+function exportCSV() {
+  const v = getActive();
+  const rows = [["Vehicle", "VIN", "Date", "Mileage", "Category", "Parts/Specs", "Cost", "Next Due", "Notes"]];
+  v.logs.forEach(l => rows.push([v.name, v.vin || "", l.date, l.mileage, l.category, l.parts, l.cost.toFixed(2), l.dueMileage || "", l.notes]));
+  const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+  downloadFile(`${v.name.replace(/\s+/g, "_")}_AutoLogPro.csv`, csv, "text/csv");
+}
+
+function exportJSON() { downloadFile("AutoLogPro_Backup.json", JSON.stringify(state, null, 2), "application/json"); }
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && Array.isArray(parsed.vehicles)) { state = parsed; persist(); render(); alert("Backup restored."); }
+    } catch { alert("Invalid backup file."); }
+  };
+  reader.readAsText(file);
+}
+
+function downloadFile(filename, content, mime) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = filename;
+  a.click();
+}
+
+function render() {
+  const sel = document.getElementById("vehicleSelect");
+  sel.innerHTML = state.vehicles.map(v => `<option value="${v.id}" ${v.id === state.activeId ? "selected" : ""}>${v.name}</option>`).join("");
+  sel.onchange = () => { state.activeId = sel.value; persist(); render(); };
+
+  const v = getActive();
+  document.getElementById("vinInput").value = v.vin || "";
+  const q = (document.getElementById("searchBox").value || "").toLowerCase();
+  const filtered = v.logs.filter(l => [l.category, l.parts, l.notes, l.date].join(" ").toLowerCase().includes(q));
+  const totalSpend = v.logs.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+
+  document.getElementById("statVehicle").textContent = v.name;
+  document.getElementById("statSpecs").textContent = v.engine || (v.vin ? `VIN: ${v.vin}` : "Decode VIN to auto-fill specs");
+  document.getElementById("statOdo").textContent = v.odometer.toLocaleString();
+  document.getElementById("statUnit").textContent = v.unit === "km" ? "kilometers" : "miles";
+  document.getElementById("statSpend").textContent = "$" + totalSpend.toFixed(2);
+  document.getElementById("statCount").textContent = `${v.logs.length} record(s)`;
+
+  const upcoming = v.logs.filter(l => l.dueMileage > 0).sort((a, b) => a.dueMileage - b.dueMileage)[0];
+  if (upcoming) {
+    const diff = upcoming.dueMileage - v.odometer;
+    document.getElementById("statNext").textContent = diff <= 0 ? "OVERDUE" : `${diff.toLocaleString()} ${v.unit}`;
+    document.getElementById("statNextSub").textContent = `${upcoming.category} @ ${upcoming.dueMileage.toLocaleString()} ${v.unit}`;
+  } else {
+    document.getElementById("statNext").textContent = "All Clear";
+    document.getElementById("statNextSub").textContent = "Set an interval when logging";
+  }
+
+  const tbody = document.getElementById("logTable");
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">No records yet. Decode your VIN above or log a service on the left.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(l => {
+    let badge = `<span class="muted">—</span>`;
+    if (l.dueMileage > 0) {
+      const rem = l.dueMileage - v.odometer;
+      if (rem <= 0) badge = `<span class="badge badge-due">Due (${l.dueMileage.toLocaleString()})</span>`;
+      else if (rem <= 500) badge = `<span class="badge badge-warn">In ${rem.toLocaleString()} ${v.unit}</span>`;
+      else badge = `<span class="badge badge-ok">@ ${l.dueMileage.toLocaleString()}</span>`;
+    }
+    return `<tr>
+      <td><strong>${l.date}</strong><div class="muted">${Number(l.mileage).toLocaleString()} ${v.unit}</div></td>
+      <td><strong>${l.category}</strong>${l.parts ? `<div>${l.parts}</div>` : ""}${l.notes ? `<div class="muted">${l.notes}</div>` : ""}</td>
+      <td>${badge}</td>
+      <td>$${Number(l.cost).toFixed(2)}</td>
+      <td><button class="btn-danger" onclick="deleteLog('${l.id}')">✕</button></td>
+    </tr>`;
+  }).join("");
+}
+
+document.getElementById("logDate").valueAsDate = new Date();
+render();
+</script>
+</body>
+</html>

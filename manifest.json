@@ -1,0 +1,20 @@
+{
+  "name": "AutoLogPro — Vehicle Maintenance & VIN Tracker",
+  "short_name": "AutoLogPro",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#f97316",
+  "icons": [
+    {
+      "src": "https://via.placeholder.com/192/0f1115/f97316?text=ALP",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://via.placeholder.com/512/0f1115/f97316?text=ALP",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
