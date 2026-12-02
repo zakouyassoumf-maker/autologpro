@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<title>AutoLogPro — Vehicle Maintenance, VIN & Parts Tracker</title>
+<title>AutoLogPro — Maintenance, VIN History & Repair Quote Checker</title>
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel-alt: #1f242d; --border: #2c3340;
@@ -41,21 +41,31 @@
   .grid-2 { display: grid; grid-template-columns: 1fr 1.5fr; gap: 16px; }
   @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
   h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  h3 { margin: 12px 0 8px; font-size: 0.95rem; color: var(--accent); }
   .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
   label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
   .vin-bar { display: flex; gap: 8px; flex-wrap: wrap; }
   .vin-bar input { flex: 1; min-width: 180px; text-transform: uppercase; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
-  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
   .badge-ok { background: rgba(34,197,94,0.16); color: var(--ok); }
   .badge-warn { background: rgba(234,179,8,0.16); color: var(--warn); }
   .badge-due { background: rgba(239,68,68,0.18); color: var(--danger); }
   .muted { color: var(--muted); font-size: 0.8rem; }
   .empty { text-align: center; padding: 24px 12px; color: var(--muted); }
   .store-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .history-box, .quote-result {
+    margin-top: 12px; background: var(--panel-alt); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; display: none;
+  }
+  .history-item { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 0.85rem; }
+  .history-item:last-child { border-bottom: none; }
+  .quote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+  .quote-metric { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
 </style>
 </head>
 <body>
@@ -81,12 +91,84 @@
   </section>
 
   <section class="card">
-    <h2>VIN Decoder, Safety Recalls & Compatible Parts Finder</h2>
+    <h2>Repair Quote & Cost Sanity Check (DIY vs. Shop)</h2>
+    <div class="row-4">
+      <div class="field" style="margin-bottom:0">
+        <label>Repair Job</label>
+        <select id="quoteJob" onchange="runQuoteCheck()">
+          <option value="pads_only">Brake Pads Only (1 Axle)</option>
+          <option value="pads_rotors" selected>Brake Pads & Rotors (1 Axle)</option>
+          <option value="battery">Car Battery Replacement</option>
+          <option value="alternator">Alternator Replacement</option>
+          <option value="starter">Starter Motor Replacement</option>
+          <option value="serpentine">Serpentine Belt & Tensioner</option>
+          <option value="spark_plugs">Spark Plugs & Ignition Coils</option>
+          <option value="water_pump">Water Pump Replacement</option>
+          <option value="timing_belt">Timing Belt Kit + Water Pump</option>
+          <option value="radiator">Radiator Replacement</option>
+          <option value="steering_rack">Steering Rack & Pinion</option>
+          <option value="front_struts">Front Struts (Pair) + Alignment</option>
+          <option value="wheel_bearing">Wheel Bearing / Hub Assembly</option>
+          <option value="ac_compressor">A/C Compressor + Recharge</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Vehicle Type</label>
+        <select id="quoteTier" onchange="runQuoteCheck()">
+          <option value="1.0" selected>Sedan / Compact / Crossover</option>
+          <option value="1.25">Full-Size Truck / SUV / Van</option>
+          <option value="1.45">Luxury / European / Performance</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Estimate Source</label>
+        <select id="quoteShopType" onchange="runQuoteCheck()">
+          <option value="1.0" selected>Independent Repair Shop</option>
+          <option value="1.35">Dealership Service Dept</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Shop Quote ($ Optional)</label>
+        <input type="number" id="quoteAmount" min="0" step="1" placeholder="e.g. 550" oninput="runQuoteCheck()">
+      </div>
+    </div>
+
+    <div id="quoteResult" class="quote-result" style="display:block;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div><strong id="qrTitle">Brake Pads & Rotors (1 Axle)</strong> <span id="qrBadge" class="badge badge-ok">Fair Market Benchmark</span></div>
+        <button class="btn-primary" onclick="sendQuoteToLog()">+ Send to Maintenance Log</button>
+      </div>
+      <div class="quote-grid">
+        <div class="quote-metric"><div class="stat-label">Fair Shop Range</div><div class="stat-value" style="font-size:1.15rem" id="qrShopRange">$330 – $580</div><div class="muted" id="qrHours">Est. book time: 1.3 – 1.8 hrs</div></div>
+        <div class="quote-metric"><div class="stat-label">DIY Parts Cost</div><div class="stat-value" style="font-size:1.15rem" id="qrDiyRange">$85 – $210</div><div class="muted" id="qrDifficulty">DIY Difficulty: Moderate</div></div>
+        <div class="quote-metric"><div class="stat-label">Potential DIY Savings</div><div class="stat-value" style="font-size:1.15rem;color:var(--ok)" id="qrSavings">$245 – $370</div><div class="muted">Before tax & specialty tools</div></div>
+      </div>
+      <div class="muted" id="qrAdvice"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>VIN Decoder, History Report & Compatible Parts Finder</h2>
     <div class="vin-bar">
       <input type="text" id="vinInput" maxlength="17" placeholder="Enter 17-character VIN (e.g. 1FTPW14V87FA...)">
-      <button class="btn-primary" onclick="decodeVIN()">Decode VIN & Check Recalls</button>
+      <button class="btn-primary" onclick="decodeVIN()">Load VIN History & Recalls</button>
     </div>
     <div id="vinStatus" class="muted" style="margin-top:8px;"></div>
+
+    <div id="vinHistoryDrawer" class="history-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <strong>Vehicle History & Known Issues (NHTSA + Saved Logs)</strong>
+        <div class="store-btns" style="margin-top:0;">
+          <button onclick="openExternalHistory('nhtsa')">Official NHTSA VIN Check</button>
+          <button onclick="openExternalHistory('nicb')">NICB Theft/Salvage Check</button>
+          <button onclick="openExternalHistory('carfax')">Carfax Car Care</button>
+        </div>
+      </div>
+      <div id="vinSavedLogsSection"></div>
+      <div id="vinRecallsSection"></div>
+      <div id="vinComplaintsSection"></div>
+    </div>
+
     <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
       <label>Find Compatible Parts for Active Vehicle:</label>
       <div class="vin-bar" style="margin-top:6px;">
@@ -164,6 +246,81 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
+const REPAIR_DB = {
+  pads_only: { name: "Brake Pads Only (1 Axle)", cat: "Brakes & Rotors", diy: [40, 100], shop: [185, 310], hrs: "1.0 – 1.3 hrs", diff: "Easy–Moderate", tip: "Only valid if existing rotors measure above minimum thickness and have no pulsation/warping." },
+  pads_rotors: { name: "Brake Pads & Rotors (1 Axle)", cat: "Brakes & Rotors", diy: [85, 220], shop: [330, 580], hrs: "1.3 – 1.8 hrs", diff: "Moderate", tip: "Rear electronic parking brakes (EPB) on newer vehicles may add $30–$75 for scan-tool service mode." },
+  battery: { name: "Car Battery Replacement", cat: "Battery & Electrical", diy: [120, 260], shop: [160, 420], hrs: "0.3 – 0.6 hrs", diff: "Easy", tip: "AGM batteries and European/trunk-mounted batteries needing BMS registration cost more." },
+  alternator: { name: "Alternator Replacement", cat: "Battery & Electrical", diy: [160, 340], shop: [450, 950], hrs: "1.5 – 3.5 hrs", diff: "Moderate", tip: "Inspect serpentine belt at the same time—labor overlaps if belt is already off." },
+  starter: { name: "Starter Motor Replacement", cat: "Battery & Electrical", diy: [120, 280], shop: [360, 780], hrs: "1.2 – 2.8 hrs", diff: "Moderate", tip: "Under-intake-manifold starters (common on V6/V8s) sit at the upper end of labor hours." },
+  serpentine: { name: "Serpentine Belt & Tensioner", cat: "Engine / Cooling", diy: [45, 130], shop: [180, 390], hrs: "0.7 – 1.5 hrs", diff: "Easy–Moderate", tip: "Replacing the tensioner pulley alongside a cracked belt prevents repeat labor." },
+  spark_plugs: { name: "Spark Plugs & Ignition Coils", cat: "Engine / Cooling", diy: [60, 220], shop: [220, 620], hrs: "1.0 – 3.0 hrs", diff: "Easy–Moderate", tip: "4-cylinder engines sit near the low end; transverse V6s requiring intake plenum removal sit near the top." },
+  water_pump: { name: "Water Pump Replacement", cat: "Engine / Cooling", diy: [70, 190], shop: [420, 1050], hrs: "2.0 – 4.5 hrs", diff: "Moderate–Hard", tip: "Includes fresh coolant refill and bleeding air pockets." },
+  timing_belt: { name: "Timing Belt Kit + Water Pump", cat: "Engine / Cooling", diy: [160, 340], shop: [900, 1750], hrs: "4.0 – 7.0 hrs", diff: "Advanced", tip: "Always replace the water pump, tensioner, and idler pulleys together while the timing cover is open." },
+  radiator: { name: "Radiator Replacement", cat: "Engine / Cooling", diy: [120, 280], shop: [460, 1050], hrs: "2.0 – 3.8 hrs", diff: "Moderate", tip: "Check upper/lower radiator hoses and thermostat while system is drained." },
+  steering_rack: { name: "Steering Rack & Pinion", cat: "Steering & Suspension", diy: [260, 650], shop: [850, 1850], hrs: "3.5 – 6.5 hrs", diff: "Advanced", tip: "Requires a 4-wheel alignment ($100–$160) immediately after installation." },
+  front_struts: { name: "Front Struts (Pair) + Alignment", cat: "Steering & Suspension", diy: [180, 420], shop: [520, 1100], hrs: "2.2 – 3.5 hrs", diff: "Moderate", tip: "Pre-assembled quick-struts save spring-compressor risk and cut labor time." },
+  wheel_bearing: { name: "Wheel Bearing / Hub Assembly", cat: "Steering & Suspension", diy: [75, 190], shop: [320, 650], hrs: "1.3 – 2.5 hrs", diff: "Moderate", tip: "Bolt-in hub assemblies are much faster than press-in bearings." },
+  ac_compressor: { name: "A/C Compressor + Recharge", cat: "Engine / Cooling", diy: [220, 480], shop: [820, 1850], hrs: "2.5 – 4.5 hrs", diff: "Moderate–Hard", tip: "Requires proper refrigerant evacuation/vacuum recharge machine and PAG oil balancing." }
+};
+
+function runQuoteCheck() {
+  const key = document.getElementById("quoteJob").value;
+  const tier = parseFloat(document.getElementById("quoteTier").value) || 1.0;
+  const shopMult = parseFloat(document.getElementById("quoteShopType").value) || 1.0;
+  const userQuote = parseFloat(document.getElementById("quoteAmount").value);
+  const item = REPAIR_DB[key];
+
+  const diyLow = Math.round(item.diy[0] * tier);
+  const diyHigh = Math.round(item.diy[1] * tier);
+  const shopLow = Math.round(item.shop[0] * tier * shopMult);
+  const shopHigh = Math.round(item.shop[1] * tier * shopMult);
+  const saveLow = Math.max(0, shopLow - diyHigh);
+  const saveHigh = Math.max(0, shopHigh - diyLow);
+
+  document.getElementById("qrTitle").textContent = item.name;
+  document.getElementById("qrShopRange").textContent = `$${shopLow.toLocaleString()} – $${shopHigh.toLocaleString()}`;
+  document.getElementById("qrHours").textContent = `Est. book time: ${item.hrs}`;
+  document.getElementById("qrDiyRange").textContent = `$${diyLow.toLocaleString()} – $${diyHigh.toLocaleString()}`;
+  document.getElementById("qrDifficulty").textContent = `DIY Difficulty: ${item.diff}`;
+  document.getElementById("qrSavings").textContent = `$${saveLow.toLocaleString()} – $${saveHigh.toLocaleString()}`;
+
+  const badge = document.getElementById("qrBadge");
+  let verdictNote = item.tip;
+  if (!isNaN(userQuote) && userQuote > 0) {
+    if (userQuote < shopLow * 0.85) {
+      badge.className = "badge badge-warn";
+      badge.textContent = `Unusually Low ($${userQuote}) — Verify Parts/Scope`;
+      verdictNote = `This quote is below typical market range ($${shopLow}–$${shopHigh}). Confirm whether it includes OEM/quality parts, shop fees, and alignment/fluids. ${item.tip}`;
+    } else if (userQuote <= shopHigh) {
+      badge.className = "badge badge-ok";
+      badge.textContent = `Fair Price ($${userQuote} is within range)`;
+      verdictNote = `Your $${userQuote} quote sits inside the normal $${shopLow}–$${shopHigh} range. Doing it DIY saves roughly $${Math.max(0, Math.round(userQuote - (diyLow + diyHigh)/2)).toLocaleString()}. ${item.tip}`;
+    } else if (userQuote <= shopHigh * 1.25) {
+      badge.className = "badge badge-warn";
+      badge.textContent = `Slightly High ($${Math.round(userQuote - shopHigh)} above high end)`;
+      verdictNote = `Ask for an itemized breakdown of labor hours vs. parts markup—you may be able to negotiate $${Math.round(userQuote - shopHigh)} off or match an independent shop. ${item.tip}`;
+    } else {
+      badge.className = "badge badge-due";
+      badge.textContent = `Overpriced ($${Math.round(userQuote - shopHigh)}+ above range)`;
+      verdictNote = `Get a second quote from an independent mechanic before approving this ticket. ${item.tip}`;
+    }
+  } else {
+    badge.className = "badge badge-ok";
+    badge.textContent = "Fair Market Benchmark";
+  }
+  document.getElementById("qrAdvice").textContent = verdictNote;
+}
+
+function sendQuoteToLog() {
+  const key = document.getElementById("quoteJob").value;
+  const item = REPAIR_DB[key];
+  const userQuote = parseFloat(document.getElementById("quoteAmount").value);
+  document.getElementById("logCategory").value = item.cat;
+  document.getElementById("logParts").value = item.name;
+  if (!isNaN(userQuote) && userQuote > 0) document.getElementById("logCost").value = userQuote.toFixed(2);
+  document.getElementById("logForm").scrollIntoView({ behavior: "smooth" });
+}
+
 const STORAGE_KEY = "autologpro_data_v2";
 let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
   activeId: "v1",
@@ -196,13 +353,23 @@ function updateOdometer() {
 async function decodeVIN() {
   const vin = document.getElementById("vinInput").value.trim().toUpperCase();
   const status = document.getElementById("vinStatus");
+  const drawer = document.getElementById("vinHistoryDrawer");
   if (vin.length !== 17) { status.textContent = "Please enter a valid 17-character VIN."; return; }
-  status.textContent = "Decoding VIN & checking NHTSA safety recalls...";
+
+  const existing = state.vehicles.find(item => item.vin === vin);
+  if (existing && existing.id !== state.activeId) {
+    state.activeId = existing.id;
+    persist();
+    render();
+  }
+
+  status.textContent = "Loading VIN specs, NHTSA recall history & owner defect reports...";
   try {
     const res = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/decodevinvalues/${vin}?format=json`);
     const data = await res.json();
     const r = data.Results && data.Results[0];
     if (!r || !r.Make) { status.textContent = "Could not decode VIN. Check characters and try again."; return; }
+
     const ymm = `${r.ModelYear} ${r.Make} ${r.Model}`.trim();
     const eng = [r.DisplacementL ? r.DisplacementL + "L" : "", r.EngineCylinders ? r.EngineCylinders + " cyl" : "", r.DriveType || ""].filter(Boolean).join(" • ");
     const v = getActive();
@@ -213,17 +380,57 @@ async function decodeVIN() {
     persist();
     render();
 
-    let recallText = "No open recall data found.";
+    drawer.style.display = "block";
+    const savedSec = document.getElementById("vinSavedLogsSection");
+    if (v.logs.length > 0) {
+      savedSec.innerHTML = `<h3>Your Logged Maintenance History for ${vin} (${v.logs.length} records)</h3>` +
+        v.logs.slice(0, 5).map(l => `<div class="history-item"><strong>${l.date}</strong> @ ${Number(l.mileage).toLocaleString()} ${v.unit} — <strong>${l.category}</strong> ${l.parts ? `(${l.parts})` : ""}</div>`).join("");
+    } else {
+      savedSec.innerHTML = `<h3>Saved Local Maintenance History</h3><div class="muted">No service records logged under this VIN yet. Add your first log below—next time you enter this VIN, your full history will appear here automatically.</div>`;
+    }
+
+    const recSec = document.getElementById("vinRecallsSection");
     try {
       const recRes = await fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(r.Make)}&model=${encodeURIComponent(r.Model)}&modelYear=${encodeURIComponent(r.ModelYear)}`);
       const recData = await recRes.json();
-      const count = recData.Count || 0;
-      recallText = count > 0 ? `⚠️ ${count} NHTSA recall(s) on file for ${ymm}.` : `✅ 0 open NHTSA recalls listed for ${ymm}.`;
-    } catch {}
-    status.textContent = `Decoded: ${ymm} (${eng || "Standard"}) | VIN saved. ${recallText}`;
+      const recalls = recData.results || [];
+      if (recalls.length > 0) {
+        recSec.innerHTML = `<h3>NHTSA Safety Recalls (${recalls.length} found for ${ymm})</h3>` +
+          recalls.slice(0, 5).map(rec => `<div class="history-item"><strong>${rec.Component || "Safety Recall"}</strong> (${rec.ReportReceivedDate || ""})<div class="muted">${rec.Summary || ""}</div><div><em>Remedy:</em> ${rec.Remedy || "Contact dealer"}</div></div>`).join("");
+      } else {
+        recSec.innerHTML = `<h3>NHTSA Safety Recalls</h3><div class="muted">0 recalls listed for ${ymm}.</div>`;
+      }
+    } catch { recSec.innerHTML = ""; }
+
+    const compSec = document.getElementById("vinComplaintsSection");
+    try {
+      const compRes = await fetch(`https://api.nhtsa.gov/complaints/complaintsByVehicle?make=${encodeURIComponent(r.Make)}&model=${encodeURIComponent(r.Model)}&modelYear=${encodeURIComponent(r.ModelYear)}`);
+      const compData = await compRes.json();
+      const comps = compData.results || [];
+      if (comps.length > 0) {
+        compSec.innerHTML = `<h3>Reported Owner Failure History (${comps.length} NHTSA complaints for ${ymm})</h3>` +
+          comps.slice(0, 4).map(c => `<div class="history-item"><strong>${c.components || "Component"}</strong> (${c.dateOfIncident || c.dateComplaintFiled || ""})<div class="muted">${(c.summary || "").slice(0, 220)}...</div></div>`).join("");
+      } else {
+        compSec.innerHTML = `<h3>Reported Owner Failure History</h3><div class="muted">No NHTSA owner complaints on file.</div>`;
+      }
+    } catch { compSec.innerHTML = ""; }
+
+    status.textContent = `Loaded: ${ymm} (${eng || "Standard"}) | VIN: ${vin}`;
   } catch {
-    status.textContent = "Network error — connect online to decode VINs.";
+    status.textContent = "Network error — connect online to load VIN history.";
   }
+}
+
+function openExternalHistory(site) {
+  const vin = (document.getElementById("vinInput").value || "").trim().toUpperCase();
+  if (vin) navigator.clipboard?.writeText(vin).catch(() => {});
+  const urls = {
+    nhtsa: "https://www.nhtsa.gov/recalls",
+    nicb: "https://www.nicb.org/vincheck",
+    carfax: "https://www.carfax.com/Service/"
+  };
+  alert(vin ? `VIN (${vin}) copied to clipboard—paste it on the next page.` : "Enter a 17-character VIN first.");
+  window.open(urls[site], "_blank");
 }
 
 function openPartStore(store) {
@@ -353,6 +560,7 @@ function render() {
 }
 
 document.getElementById("logDate").valueAsDate = new Date();
+runQuoteCheck();
 render();
 </script>
 </body>
