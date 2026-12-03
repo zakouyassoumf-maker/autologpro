@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<title>AutoLogPro — Vehicle Maintenance, VIN & Parts Finder</title>
+<title>AutoLogPro — Vehicle Maintenance, VIN & Parts Tracker</title>
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel-alt: #1f242d; --border: #2c3340;
@@ -42,12 +42,12 @@
   .grid-2 { display: grid; grid-template-columns: 1.08fr 1.42fr; gap: 16px; }
   @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
   h2 { margin: 0 0 12px; font-size: 1.05rem; }
-  h3 { margin: 12px 0 8px; font-size: 0.95rem; color: var(--accent); }
+  h3 { margin: 12px 0 6px; font-size: 0.88rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px; }
   .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
   label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .vin-bar { display: flex; gap: 8px; flex-wrap: wrap; }
-  .vin-bar input { flex: 1; min-width: 180px; text-transform: uppercase; }
+  .vin-bar input { flex: 1; min-width: 200px; text-transform: uppercase; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
@@ -58,21 +58,74 @@
   .muted { color: var(--muted); font-size: 0.8rem; }
   .empty { text-align: center; padding: 24px 12px; color: var(--muted); }
   .store-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .parts-kit-box {
-    background: var(--panel-alt); border: 1px solid var(--accent);
-    border-radius: 10px; padding: 12px; margin-bottom: 12px;
+
+  /* Sub-window 1: VIN Recall & History Drawer under search bar */
+  .sub-window {
+    margin-top: 12px;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px;
+    display: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    animation: slideDown 0.18s ease-out;
+  }
+  .sub-window-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .recall-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--danger);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 8px;
+    font-size: 0.85rem;
+  }
+  .complaint-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--warn);
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-top: 8px;
+    font-size: 0.84rem;
+  }
+
+  /* Sub-window 2: Small Parts Window under Find Compatible Parts */
+  .parts-mini-window {
+    margin-top: 10px;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 12px;
+    display: none;
+    max-width: 680px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    animation: slideDown 0.18s ease-out;
   }
   .part-row {
-    border-top: 1px solid var(--border); padding: 9px 0;
+    border-top: 1px solid var(--border);
+    padding: 8px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .part-row:first-of-type { border-top: none; padding-top: 4px; }
-  .part-title { font-weight: 700; font-size: 0.9rem; }
-  .history-box {
-    margin-top: 12px; background: var(--panel-alt); border: 1px solid var(--border);
-    border-radius: 10px; padding: 12px; display: none;
+  .part-row:first-of-type { border-top: none; }
+  .part-title { font-weight: 700; font-size: 0.88rem; }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
   }
-  .history-item { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 0.85rem; }
-  .history-item:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
@@ -94,73 +147,99 @@
     <div class="card"><div class="stat-label">Active Vehicle</div><div class="stat-value" id="statVehicle">—</div><div class="muted" id="statSpecs"></div></div>
     <div class="card"><div class="stat-label">Odometer</div><div class="stat-value" id="statOdo">0</div><div class="muted" id="statUnit">miles</div></div>
     <div class="card"><div class="stat-label">Total Spend</div><div class="stat-value" id="statSpend">$0.00</div><div class="muted" id="statCount">0 records</div></div>
-    <div class="card"><div class="stat-label">Next Service</div><div class="stat-value" id="statNext">All Clear</div><div class="muted" id="statNextSub">No overdue intervals</div></div>
+    <div class="card"><div class="stat-label">Next Service</div><div class="stat-value" id="statNext">All Clear</div><div class="muted" id="statNextSub">Set an interval when logging</div></div>
   </section>
 
   <section class="card">
-    <h2>VIN Decoder & Vehicle History Report</h2>
-    <div class="vin-bar">
-      <input type="text" id="vinInput" maxlength="17" placeholder="Enter 17-character VIN to auto-fill vehicle for parts matching">
-      <button class="btn-primary" onclick="decodeVIN()">Decode VIN & Load History</button>
-    </div>
-    <div id="vinStatus" class="muted" style="margin-top:8px;"></div>
+    <h2>VIN Decoder, Safety Recalls & Compatible Parts Finder</h2>
 
-    <div id="vinHistoryDrawer" class="history-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <strong>Vehicle History & Known Issues (NHTSA + Saved Logs)</strong>
+    <!-- VIN Search Bar -->
+    <div class="vin-bar">
+      <input type="text" id="vinInput" maxlength="17" placeholder="Enter 17-character VIN (e.g. 2T3BF4DV9CW220208)">
+      <button class="btn-primary" onclick="decodeVIN()">Decode VIN & Check Recalls</button>
+    </div>
+    <div id="vinStatus" class="muted" style="margin-top:6px;"></div>
+
+    <!-- WINDOW 1: Opens directly under VIN search bar -->
+    <div id="vinRecallWindow" class="sub-window">
+      <div class="sub-window-header">
+        <div>
+          <strong style="color:var(--accent);" id="vinWindowTitle">VIN Decode & NHTSA Safety Recalls</strong>
+          <div class="muted" id="vinWindowSub"></div>
+        </div>
         <div class="store-btns" style="margin-top:0;">
-          <button class="btn-sm" onclick="openExternalHistory('nhtsa')">NHTSA VIN Check</button>
-          <button class="btn-sm" onclick="openExternalHistory('nicb')">NICB Theft/Salvage</button>
-          <button class="btn-sm" onclick="openExternalHistory('carfax')">Carfax Car Care</button>
+          <button class="btn-sm" onclick="openExternalHistory('nhtsa')">NHTSA.gov</button>
+          <button class="btn-sm" onclick="openExternalHistory('nicb')">NICB Check</button>
+          <button class="btn-sm btn-danger" onclick="closeWindow('vinRecallWindow')">✕ Close</button>
         </div>
       </div>
-      <div id="vinSavedLogsSection"></div>
-      <div id="vinRecallsSection"></div>
-      <div id="vinComplaintsSection"></div>
+      <div id="vinRecallsBody"></div>
+      <div id="vinComplaintsBody"></div>
+    </div>
+
+    <!-- Compatible Parts Dropdown -->
+    <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+      <label for="partFinderSelect" style="display:block; margin-bottom:6px;">Find Compatible Parts for Active Vehicle:</label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select id="partFinderSelect" onchange="openPartsMiniWindow()">
+          <option value="">-- Select a part or repair kit --</option>
+          <option value="Oil Filter & Engine Oil">Oil Filter & Engine Oil</option>
+          <option value="Brake Pads & Rotors">Brake Pads & Rotors</option>
+          <option value="Spark Plugs & Coils">Spark Plugs & Coils</option>
+          <option value="Serpentine Belt">Serpentine Belt & Tensioner</option>
+          <option value="Car Battery">Car Battery & Alternator</option>
+          <option value="Steering Rack & Pinion">Steering Rack & Suspension</option>
+          <option value="Air & Cabin Filters">Air & Cabin Filters</option>
+          <option value="Wiper Blades">Wiper Blades</option>
+        </select>
+      </div>
+
+      <!-- WINDOW 2: Small window opening right under Find Compatible Parts -->
+      <div id="partsMiniWindow" class="parts-mini-window">
+        <div class="sub-window-header">
+          <div>
+            <strong style="color:var(--accent); font-size:0.9rem;" id="partsWindowTitle">Compatible Parts</strong>
+            <div class="muted" id="partsWindowNote"></div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sm" onclick="sendPartsToLogForm()">+ Use in Log</button>
+            <button type="button" class="btn-sm btn-danger" onclick="closePartsWindow()">✕</button>
+          </div>
+        </div>
+        <div id="partsWindowList"></div>
+      </div>
     </div>
   </section>
 
   <section class="grid-2">
     <div class="card">
-      <h2>Select Maintenance & Log Service</h2>
+      <h2>Log Maintenance / Repair</h2>
       <form id="logForm" onsubmit="saveLog(event)">
-        <div class="field">
-          <label>1. What Maintenance Are You Doing?</label>
-          <select id="logCategory" onchange="updatePartsKit()">
-            <option value="Oil & Filter Change">Oil & Filter Change</option>
-            <option value="Brakes & Rotors">Brakes & Rotors</option>
-            <option value="Spark Plugs & Ignition">Spark Plugs & Ignition Coils</option>
-            <option value="Battery & Electrical">Battery & Charging System</option>
-            <option value="Serpentine Belt & Pulleys">Serpentine Belt & Tensioner</option>
-            <option value="Engine / Cooling">Engine Cooling (Thermostat / Water Pump / Radiator)</option>
-            <option value="Steering & Suspension">Steering & Suspension</option>
-            <option value="Transmission / Diff Fluid">Transmission / Differential Fluid</option>
-            <option value="Tires & Alignment">Tires, Rotation & Alignment</option>
-            <option value="Air & Cabin Filters">Engine Air & Cabin Filter</option>
-          </select>
-        </div>
-
-        <div class="parts-kit-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-            <strong style="color:var(--accent);font-size:0.9rem;">Required Parts & Where to Buy (<span id="kitVehicleLabel">Active Vehicle</span>)</strong>
-            <button type="button" class="btn-sm" onclick="copyKitToLog()">Copy Parts to Log</button>
-          </div>
-          <div class="muted" id="kitNote" style="margin-bottom:8px;"></div>
-          <div id="kitPartsList"></div>
-        </div>
-
         <div class="row-2">
           <div class="field"><label>Date</label><input type="date" id="logDate" required></div>
-          <div class="field"><label>Odometer</label><input type="number" id="logMileage" min="0" required placeholder="142500"></div>
+          <div class="field"><label>Odometer</label><input type="number" id="logMileage" min="0" required placeholder="126056"></div>
         </div>
         <div class="row-2">
-          <div class="field"><label>Parts / Fluid Used</label><input type="text" id="logParts" placeholder="Auto-fill or type specs"></div>
-          <div class="field"><label>Total Cost ($)</label><input type="number" id="logCost" step="0.01" min="0" value="0.00"></div>
+          <div class="field">
+            <label>Category</label>
+            <select id="logCategory">
+              <option value="Oil & Filter Change">Oil & Filter Change</option>
+              <option value="Brakes & Rotors">Brakes & Rotors</option>
+              <option value="Tires & Alignment">Tires & Alignment</option>
+              <option value="Transmission / Diff Fluid">Transmission / Diff Fluid</option>
+              <option value="Steering & Suspension">Steering & Suspension</option>
+              <option value="Battery & Electrical">Battery & Electrical</option>
+              <option value="Engine / Cooling">Engine / Cooling</option>
+              <option value="Other / Custom">Other / Custom</option>
+            </select>
+          </div>
+          <div class="field"><label>Cost ($)</label><input type="number" id="logCost" step="0.01" min="0" value="0.00"></div>
         </div>
         <div class="row-2">
+          <div class="field"><label>Parts / Fluid Spec</label><input type="text" id="logParts" placeholder="5W-30 Full Synthetic"></div>
           <div class="field"><label>Next Due (+ mi/km)</label><input type="number" id="logInterval" min="0" placeholder="5000"></div>
-          <div class="field"><label>Notes / Torque / Part #</label><input type="text" id="logNotes" placeholder="Drain plug torque, brand..."></div>
         </div>
+        <div class="field"><label>Notes / Torque / Part #</label><input type="text" id="logNotes" placeholder="Part numbers, torque specs..."></div>
         <button type="submit" class="btn-primary" style="width:100%">+ Save Service Record</button>
       </form>
     </div>
@@ -185,307 +264,329 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
-const MAINTENANCE_KITS = {
-  "Oil & Filter Change": {
+const PARTS_CATALOG = {
+  "Oil Filter & Engine Oil": {
+    category: "Oil & Filter Change",
     interval: 5000,
-    note: "Verify exact oil viscosity (e.g. 0W-20, 5W-30) and capacity on your oil cap or owner's manual.",
-    parts: [
+    note: "Verify exact oil grade on oil cap or manual.",
+    items: [
       { name: "Engine Oil Filter", query: "oil filter" },
-      { name: "Full Synthetic Motor Oil (5 Qt Jug)", query: "full synthetic motor oil" },
-      { name: "Oil Drain Plug Crush Washer / Gasket", query: "oil drain plug gasket" }
+      { name: "Full Synthetic Motor Oil (5 Qt)", query: "full synthetic motor oil" },
+      { name: "Drain Plug Crush Washer", query: "oil drain plug gasket" }
     ]
   },
-  "Brakes & Rotors": {
+  "Brake Pads & Rotors": {
+    category: "Brakes & Rotors",
     interval: 40000,
-    note: "Always replace pads and rotors in axle pairs (both front or both rear) and grease caliper slide pins.",
-    parts: [
-      { name: "Ceramic Brake Pad Set (Front or Rear)", query: "ceramic brake pads" },
-      { name: "Disc Brake Rotors (Pair)", query: "brake rotors" },
-      { name: "Brake Caliper Slide Pin Grease & Brake Cleaner", query: "synthetic brake caliper grease" }
+    note: "Replace pads & rotors in axle pairs; grease slide pins.",
+    items: [
+      { name: "Ceramic Brake Pad Set", query: "ceramic brake pads" },
+      { name: "Disc Brake Rotors (Pair)", query: "brake rotors" }
     ]
   },
-  "Spark Plugs & Ignition": {
+  "Spark Plugs & Coils": {
+    category: "Engine / Cooling",
     interval: 60000,
-    note: "Use OEM-spec Iridium or Double Platinum plugs; apply dielectric grease inside coil boots.",
-    parts: [
-      { name: "Iridium Spark Plugs (Full Set)", query: "iridium spark plugs" },
-      { name: "Ignition Coils (if misfiring)", query: "ignition coil" },
-      { name: "Dielectric Tune-Up Grease", query: "dielectric grease" }
+    note: "Use OEM-spec Iridium or Double Platinum plugs.",
+    items: [
+      { name: "Iridium Spark Plugs", query: "iridium spark plugs" },
+      { name: "Ignition Coil Pack", query: "ignition coil" }
     ]
   },
-  "Battery & Electrical": {
-    interval: 45000,
-    note: "Match exact BCI group size and Cold Cranking Amps (CCA); clean terminal clamps before installing.",
-    parts: [
-      { name: "12V Automotive Battery (AGM or Flooded)", query: "car battery" },
-      { name: "Battery Terminal Anti-Corrosion Washers & Spray", query: "battery terminal protector" },
-      { name: "Alternator (if charging voltage < 13.5V)", query: "alternator" }
-    ]
-  },
-  "Serpentine Belt & Pulleys": {
+  "Serpentine Belt": {
+    category: "Engine / Cooling",
     interval: 60000,
-    note: "Inspect idler and tensioner bearings for spin noise or play while the belt is off.",
-    parts: [
+    note: "Check tensioner and idler pulley spin while belt is off.",
+    items: [
       { name: "Serpentine Drive Belt", query: "serpentine belt" },
-      { name: "Belt Tensioner Assembly", query: "serpentine belt tensioner" },
-      { name: "Idler Pulley", query: "idler pulley" }
+      { name: "Belt Tensioner Assembly", query: "serpentine belt tensioner" }
     ]
   },
-  "Engine / Cooling": {
-    interval: 50000,
-    note: "Only open cooling system when cold; use OEM-matched coolant color/chemistry and bleed trapped air.",
-    parts: [
-      { name: "Thermostat & Housing Gasket", query: "thermostat" },
-      { name: "Water Pump", query: "water pump" },
-      { name: "OEM-Compatible Antifreeze / Coolant", query: "antifreeze coolant" }
-    ]
-  },
-  "Steering & Suspension": {
-    interval: 60000,
-    note: "Get a 4-wheel alignment after replacing tie rods, control arms, struts, or steering rack.",
-    parts: [
-      { name: "Front Strut & Coil Spring Assembly", query: "front strut assembly" },
-      { name: "Outer & Inner Tie Rod Ends", query: "tie rod end" },
-      { name: "Lower Control Arm with Ball Joint", query: "lower control arm" }
-    ]
-  },
-  "Transmission / Diff Fluid": {
+  "Car Battery": {
+    category: "Battery & Electrical",
     interval: 45000,
-    note: "Confirm exact ATF/CVT/Gear oil spec—using the wrong transmission fluid causes shift damage.",
-    parts: [
-      { name: "Transmission Fluid (ATF / CVT / Manual Gear Oil)", query: "transmission fluid" },
-      { name: "Transmission Filter & Pan Gasket Kit", query: "transmission filter kit" },
-      { name: "Transfer Case / Differential Gear Oil (75W-90)", query: "75w-90 synthetic gear oil" }
+    note: "Match exact BCI group size and CCA rating.",
+    items: [
+      { name: "12V Automotive Battery", query: "car battery" },
+      { name: "Alternator", query: "alternator" }
     ]
   },
-  "Tires & Alignment": {
-    interval: 6000,
-    note: "Rotate every 5,000–7,500 miles and torque lug nuts in a star pattern to factory spec.",
-    parts: [
-      { name: "All-Season / All-Terrain Tires", query: "tires" },
-      { name: "TPMS Tire Pressure Sensor", query: "tpms sensor" }
+  "Steering Rack & Pinion": {
+    category: "Steering & Suspension",
+    interval: 60000,
+    note: "Schedule a 4-wheel alignment after steering repairs.",
+    items: [
+      { name: "Steering Rack & Pinion Assembly", query: "steering rack and pinion" },
+      { name: "Outer Tie Rod Ends", query: "outer tie rod end" }
     ]
   },
   "Air & Cabin Filters": {
+    category: "Other / Custom",
     interval: 15000,
-    note: "Quick 5-minute DIY job—check airflow arrow direction on the cabin air filter.",
-    parts: [
+    note: "Quick 10-minute replacement; check airflow arrow direction.",
+    items: [
       { name: "Engine Air Filter", query: "engine air filter" },
-      { name: "Cabin Air Filter (Activated Carbon)", query: "cabin air filter" }
+      { name: "Cabin Air Filter", query: "cabin air filter" }
+    ]
+  },
+  "Wiper Blades": {
+    category: "Other / Custom",
+    interval: 10000,
+    note: "Check driver vs. passenger blade lengths.",
+    items: [
+      { name: "Front Wiper Blade Set", query: "windshield wiper blades" },
+      { name: "Rear Wiper Blade", query: "rear wiper blade" }
     ]
   }
 };
 
-function updatePartsKit() {
-  const cat = document.getElementById("logCategory").value;
-  const kit = MAINTENANCE_KITS[cat];
-  const v = getActive();
-  const carLabel = v.yearMakeModel && v.yearMakeModel !== "Custom Vehicle" ? v.yearMakeModel : v.name;
-  document.getElementById("kitVehicleLabel").textContent = carLabel;
-  document.getElementById("kitNote").textContent = kit.note;
-  document.getElementById("logInterval").value = kit.interval;
-
-  const list = document.getElementById("kitPartsList");
-  list.innerHTML = kit.parts.map((p, idx) => `
-    <div class="part-row">
-      <div class="part-title">${idx + 1}. ${p.name}</div>
-      <div class="store-btns">
-        <button type="button" class="btn-sm" onclick="buyPart('${p.query}', 'autozone')">AutoZone</button>
-        <button type="button" class="btn-sm" onclick="buyPart('${p.query}', 'oreilly')">O'Reilly</button>
-        <button type="button" class="btn-sm" onclick="buyPart('${p.query}', 'rockauto')">RockAuto</button>
-        <button type="button" class="btn-sm" onclick="buyPart('${p.query}', 'advance')">Advance Auto</button>
-        <button type="button" class="btn-sm" onclick="buyPart('${p.query}', 'amazon')">Amazon</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-function buyPart(partQuery, store) {
-  const v = getActive();
-  const carPrefix = v.yearMakeModel && v.yearMakeModel !== "Custom Vehicle" ? v.yearMakeModel : "";
-  const fullQuery = `${carPrefix} ${v.engine || ""} ${partQuery}`.replace(/\s+/g, " ").trim();
-  const enc = encodeURIComponent(fullQuery);
-  const urls = {
-    autozone: `https://www.autozone.com/searchresult?searchText=${enc}`,
-    oreilly: `https://www.oreillyauto.com/search?q=${enc}`,
-    rockauto: `https://www.rockauto.com/en/partsearch/?parttype=${encodeURIComponent(partQuery)}`,
-    advance: `https://shop.advanceautoparts.com/web/SearchResults?searchTerm=${enc}`,
-    amazon: `https://www.amazon.com/s?k=${enc}`
-  };
-  window.open(urls[store], "_blank");
-}
-
-function copyKitToLog() {
-  const cat = document.getElementById("logCategory").value;
-  const kit = MAINTENANCE_KITS[cat];
-  document.getElementById("logParts").value = kit.parts.map(p => p.name).join(" + ");
-}
-
-const STORAGE_KEY = "autologpro_data_v2";
+const STORAGE_KEY = "autologpro_v2_data";
 let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
   activeId: "v1",
-  vehicles: [
-    { id: "v1", name: "Daily Driver", yearMakeModel: "Custom Vehicle", vin: "", engine: "", unit: "mi", odometer: 0, logs: [] }
-  ]
+  vehicles: [{
+    id: "v1", name: "2012 TOYOTA RAV4", year: "2012", make: "TOYOTA", model: "RAV4",
+    specs: "2.5L • 4 cyl • 4WD", vin: "2T3BF4DV9CW220208", odometer: 126056, unit: "miles"
+  }],
+  logs: [{
+    id: "l1", vehicleId: "v1", date: "2026-12-02", mileage: 120900,
+    category: "Brakes & Rotors", parts: "Front Ceramic Pads & Rotors", cost: 280.00, interval: 0, notes: ""
+  }]
 };
 
-function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-function getActive() { return state.vehicles.find(v => v.id === state.activeId) || state.vehicles[0]; }
-
-function addVehicle() {
-  const name = prompt("Vehicle Year Make Model (e.g. 2014 Ford F-150 5.0L):");
-  if (!name || !name.trim()) return;
-  const odo = parseInt(prompt("Current odometer reading:", "0") || "0", 10) || 0;
-  const unit = (prompt("Distance unit (mi or km):", "mi") || "mi").toLowerCase() === "km" ? "km" : "mi";
-  const id = "v_" + Date.now();
-  state.vehicles.push({ id, name: name.trim(), yearMakeModel: name.trim(), vin: "", engine: "", unit, odometer: odo, logs: [] });
-  state.activeId = id;
-  persist();
-  render();
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-function updateOdometer() {
-  const v = getActive();
-  const next = parseInt(prompt(`Update odometer for ${v.name} (${v.unit}):`, v.odometer), 10);
-  if (!isNaN(next) && next >= 0) { v.odometer = next; persist(); render(); }
+function getActiveVehicle() {
+  return state.vehicles.find(v => v.id === state.activeId) || state.vehicles[0];
 }
 
+function closeWindow(id) {
+  document.getElementById(id).style.display = "none";
+}
+
+function closePartsWindow() {
+  document.getElementById("partsMiniWindow").style.display = "none";
+  document.getElementById("partFinderSelect").value = "";
+}
+
+/* WINDOW 1: Decode VIN & Open Recall/History Window under Search Bar */
 async function decodeVIN() {
   const vin = document.getElementById("vinInput").value.trim().toUpperCase();
-  const status = document.getElementById("vinStatus");
-  const drawer = document.getElementById("vinHistoryDrawer");
-  if (vin.length !== 17) { status.textContent = "Please enter a valid 17-character VIN."; return; }
+  const statusEl = document.getElementById("vinStatus");
+  const winEl = document.getElementById("vinRecallWindow");
 
-  const existing = state.vehicles.find(item => item.vin === vin);
-  if (existing && existing.id !== state.activeId) {
-    state.activeId = existing.id;
-    persist();
-    render();
+  if (vin.length !== 17) {
+    statusEl.textContent = "Please enter a valid 17-character VIN.";
+    return;
   }
 
-  status.textContent = "Decoding VIN & loading NHTSA recall/complaint history...";
+  statusEl.textContent = "Decoding VIN and checking NHTSA safety recalls...";
   try {
-    const res = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/decodevinvalues/${vin}?format=json`);
-    const data = await res.json();
-    const r = data.Results && data.Results[0];
-    if (!r || !r.Make) { status.textContent = "Could not decode VIN. Check characters and try again."; return; }
+    const decRes = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`);
+    const decData = await decRes.json();
+    const info = decData.Results?.[0] || {};
 
-    const ymm = `${r.ModelYear} ${r.Make} ${r.Model}`.trim();
-    const eng = [r.DisplacementL ? r.DisplacementL + "L" : "", r.EngineCylinders ? r.EngineCylinders + " cyl" : ""].filter(Boolean).join(" ");
-    const v = getActive();
-    v.name = ymm;
-    v.yearMakeModel = ymm;
-    v.vin = vin;
-    v.engine = eng;
-    persist();
-    render();
+    const year = info.ModelYear || "";
+    const make = info.Make || "";
+    const model = info.Model || "";
+    const engine = [info.DisplacementL ? `${Number(info.DisplacementL).toFixed(1)}L` : "", info.EngineCylinders ? `${info.EngineCylinders} cyl` : "", info.DriveType || ""].filter(Boolean).join(" • ");
 
-    drawer.style.display = "block";
-    const savedSec = document.getElementById("vinSavedLogsSection");
-    if (v.logs.length > 0) {
-      savedSec.innerHTML = `<h3>Your Logged Maintenance History for ${vin} (${v.logs.length} records)</h3>` +
-        v.logs.slice(0, 5).map(l => `<div class="history-item"><strong>${l.date}</strong> @ ${Number(l.mileage).toLocaleString()} ${v.unit} — <strong>${l.category}</strong> ${l.parts ? `(${l.parts})` : ""}</div>`).join("");
-    } else {
-      savedSec.innerHTML = `<h3>Saved Local Maintenance History</h3><div class="muted">No service records logged under this VIN yet.</div>`;
+    if (!year || !make || !model) {
+      statusEl.textContent = "Could not decode vehicle details from that VIN.";
+      return;
     }
 
-    const recSec = document.getElementById("vinRecallsSection");
-    try {
-      const recRes = await fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(r.Make)}&model=${encodeURIComponent(r.Model)}&modelYear=${encodeURIComponent(r.ModelYear)}`);
-      const recData = await recRes.json();
-      const recalls = recData.results || [];
-      recSec.innerHTML = recalls.length > 0
-        ? `<h3>NHTSA Safety Recalls (${recalls.length} found)</h3>` + recalls.slice(0, 4).map(rec => `<div class="history-item"><strong>${rec.Component || "Recall"}</strong>: ${rec.Summary || ""}</div>`).join("")
-        : `<h3>NHTSA Safety Recalls</h3><div class="muted">0 recalls listed for ${ymm}.</div>`;
-    } catch { recSec.innerHTML = ""; }
+    const v = getActiveVehicle();
+    v.year = year; v.make = make; v.model = model;
+    v.name = `${year} ${make} ${model}`;
+    v.specs = engine; v.vin = vin;
+    saveState();
+    render();
 
-    const compSec = document.getElementById("vinComplaintsSection");
-    try {
-      const compRes = await fetch(`https://api.nhtsa.gov/complaints/complaintsByVehicle?make=${encodeURIComponent(r.Make)}&model=${encodeURIComponent(r.Model)}&modelYear=${encodeURIComponent(r.ModelYear)}`);
-      const compData = await compRes.json();
-      const comps = compData.results || [];
-      compSec.innerHTML = comps.length > 0
-        ? `<h3>Reported Owner Complaints (${comps.length} on file)</h3>` + comps.slice(0, 3).map(c => `<div class="history-item"><strong>${c.components || "Component"}</strong>: ${(c.summary || "").slice(0, 180)}...</div>`).join("")
-        : "";
-    } catch { compSec.innerHTML = ""; }
+    document.getElementById("vinWindowTitle").textContent = `${year} ${make} ${model} (${vin})`;
+    document.getElementById("vinWindowSub").textContent = engine || "Decoded via NHTSA vPIC";
 
-    status.textContent = `Active Vehicle Set: ${ymm} (${eng || "Standard"}) — Parts links below now match this car.`;
-  } catch {
-    status.textContent = "Network error — connect online to decode VINs.";
+    // Fetch Recalls & Complaints in parallel
+    const [recRes, compRes] = await Promise.all([
+      fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&modelYear=${encodeURIComponent(year)}`),
+      fetch(`https://api.nhtsa.gov/complaints/complaintsByVehicle?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&modelYear=${encodeURIComponent(year)}`)
+    ]);
+
+    const recData = await recRes.json();
+    const compData = await compRes.json();
+    const recalls = recData.results || [];
+    const complaints = compData.results || [];
+
+    const recallsBody = document.getElementById("vinRecallsBody");
+    if (recalls.length === 0) {
+      recallsBody.innerHTML = `<h3>Safety Recalls (0)</h3><div class="badge badge-ok">No open NHTSA recalls found for ${year} ${make} ${model}.</div>`;
+    } else {
+      recallsBody.innerHTML = `<h3>Safety Recalls (${recalls.length})</h3>` + recalls.map(r => `
+        <div class="recall-item">
+          <strong>${r.Component || "Safety Recall"}</strong> <span class="muted">• Campaign #${r.NHTSACampaignNumber || "N/A"}</span>
+          <div style="margin-top:4px;">${r.Summary || ""}</div>
+          ${r.Remedy ? `<div class="muted" style="margin-top:4px;"><strong>Remedy:</strong> ${r.Remedy}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    const compBody = document.getElementById("vinComplaintsBody");
+    if (complaints.length > 0) {
+      compBody.innerHTML = `<h3>Top Owner Reported Issues (${complaints.length} total)</h3>` + complaints.slice(0, 3).map(c => `
+        <div class="complaint-item">
+          <strong>${c.components || "Component"}</strong> <span class="muted">• ${c.dateOfIncident || ""}</span>
+          <div style="margin-top:3px;">${(c.summary || "").slice(0, 220)}${(c.summary || "").length > 220 ? "..." : ""}</div>
+        </div>
+      `).join("");
+    } else {
+      compBody.innerHTML = "";
+    }
+
+    statusEl.textContent = `Loaded ${year} ${make} ${model} — ${recalls.length} recall(s) found.`;
+    winEl.style.display = "block";
+    if (document.getElementById("partsMiniWindow").style.display === "block") {
+      openPartsMiniWindow();
+    }
+  } catch (err) {
+    statusEl.textContent = "Network error fetching NHTSA VIN/recall data.";
   }
+}
+
+/* WINDOW 2: Small Window under Find Compatible Parts when dropdown is selected */
+function openPartsMiniWindow() {
+  const selectedKey = document.getElementById("partFinderSelect").value;
+  const miniWin = document.getElementById("partsMiniWindow");
+
+  if (!selectedKey || !PARTS_CATALOG[selectedKey]) {
+    miniWin.style.display = "none";
+    return;
+  }
+
+  const v = getActiveVehicle();
+  const kit = PARTS_CATALOG[selectedKey];
+  const vehicleStr = `${v.year || ""} ${v.make || ""} ${v.model || ""}`.trim();
+
+  document.getElementById("partsWindowTitle").textContent = `${selectedKey} — ${vehicleStr}`;
+  document.getElementById("partsWindowNote").textContent = kit.note;
+
+  document.getElementById("partsWindowList").innerHTML = kit.items.map(item => {
+    const q = encodeURIComponent(`${vehicleStr} ${item.query}`.trim());
+    return `
+      <div class="part-row">
+        <div class="part-title">${item.name}</div>
+        <div class="store-btns" style="margin-top:0;">
+          <a href="https://www.rockauto.com/en/partsearch/?parttype=${encodeURIComponent(item.query)}" target="_blank" rel="noopener"><button type="button" class="btn-sm">RockAuto</button></a>
+          <a href="https://www.autozone.com/searchresult?searchText=${q}" target="_blank" rel="noopener"><button type="button" class="btn-sm">AutoZone</button></a>
+          <a href="https://www.oreillyauto.com/search?q=${q}" target="_blank" rel="noopener"><button type="button" class="btn-sm">O'Reilly</button></a>
+          <a href="https://www.amazon.com/s?k=${q}" target="_blank" rel="noopener"><button type="button" class="btn-sm">Amazon</button></a>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  miniWin.style.display = "block";
+}
+
+function sendPartsToLogForm() {
+  const selectedKey = document.getElementById("partFinderSelect").value;
+  const kit = PARTS_CATALOG[selectedKey];
+  if (!kit) return;
+  document.getElementById("logCategory").value = kit.category;
+  document.getElementById("logParts").value = kit.items.map(i => i.name).join(", ");
+  document.getElementById("logInterval").value = kit.interval;
+  document.getElementById("logForm").scrollIntoView({ behavior: "smooth" });
 }
 
 function openExternalHistory(site) {
-  const vin = (document.getElementById("vinInput").value || "").trim().toUpperCase();
-  if (vin) navigator.clipboard?.writeText(vin).catch(() => {});
+  const vin = document.getElementById("vinInput").value.trim().toUpperCase();
   const urls = {
-    nhtsa: "https://www.nhtsa.gov/recalls",
-    nicb: "https://www.nicb.org/vincheck",
-    carfax: "https://www.carfax.com/Service/"
+    nhtsa: `https://www.nhtsa.gov/recalls?vin=${vin}`,
+    nicb: `https://www.nicb.org/vincheck`
   };
-  alert(vin ? `VIN (${vin}) copied to clipboard—paste it on the next page.` : "Enter a 17-character VIN first.");
-  window.open(urls[site], "_blank");
+  window.open(urls[site], "_blank", "noopener");
+}
+
+function addVehicle() {
+  const name = prompt("Enter Vehicle Year, Make & Model (e.g. 2018 Honda Accord):");
+  if (!name) return;
+  const parts = name.trim().split(/\s+/);
+  const odo = Number(prompt("Current Odometer:", "0") || 0);
+  const id = "v" + Date.now();
+  state.vehicles.push({
+    id, name: name.trim().toUpperCase(),
+    year: parts[0] || "", make: parts[1] || "", model: parts.slice(2).join(" ") || "",
+    specs: "", vin: "", odometer: odo, unit: "miles"
+  });
+  state.activeId = id;
+  saveState(); render();
+}
+
+function updateOdometer() {
+  const v = getActiveVehicle();
+  const val = prompt(`Update odometer for ${v.name}:`, v.odometer);
+  if (val !== null && !isNaN(Number(val))) {
+    v.odometer = Number(val);
+    saveState(); render();
+  }
 }
 
 function saveLog(e) {
   e.preventDefault();
-  const v = getActive();
-  const mileage = parseInt(document.getElementById("logMileage").value, 10) || 0;
-  const interval = parseInt(document.getElementById("logInterval").value, 10) || 0;
-  v.logs.unshift({
-    id: "l_" + Date.now(),
+  const v = getActiveVehicle();
+  const mileage = Number(document.getElementById("logMileage").value);
+  state.logs.unshift({
+    id: "l" + Date.now(),
+    vehicleId: v.id,
     date: document.getElementById("logDate").value,
     mileage,
     category: document.getElementById("logCategory").value,
-    cost: parseFloat(document.getElementById("logCost").value) || 0,
     parts: document.getElementById("logParts").value.trim(),
-    interval,
-    dueMileage: interval > 0 ? mileage + interval : 0,
+    cost: Number(document.getElementById("logCost").value || 0),
+    interval: Number(document.getElementById("logInterval").value || 0),
     notes: document.getElementById("logNotes").value.trim()
   });
   if (mileage > v.odometer) v.odometer = mileage;
-  persist();
   e.target.reset();
   document.getElementById("logDate").valueAsDate = new Date();
-  document.getElementById("logMileage").value = v.odometer;
-  updatePartsKit();
-  render();
+  saveState(); render();
 }
 
 function deleteLog(id) {
-  if (!confirm("Delete this service record?")) return;
-  const v = getActive();
-  v.logs = v.logs.filter(l => l.id !== id);
-  persist();
-  render();
+  state.logs = state.logs.filter(l => l.id !== id);
+  saveState(); render();
 }
 
 function exportCSV() {
-  const v = getActive();
-  const rows = [["Vehicle", "VIN", "Date", "Mileage", "Category", "Parts/Specs", "Cost", "Next Due", "Notes"]];
-  v.logs.forEach(l => rows.push([v.name, v.vin || "", l.date, l.mileage, l.category, l.parts, l.cost.toFixed(2), l.dueMileage || "", l.notes]));
+  const v = getActiveVehicle();
+  const rows = [["Date", "Odometer", "Category", "Parts", "Cost", "NextDue", "Notes"]];
+  state.logs.filter(l => l.vehicleId === v.id).forEach(l => {
+    rows.push([l.date, l.mileage, l.category, l.parts, l.cost.toFixed(2), l.interval ? l.mileage + l.interval : "", l.notes]);
+  });
   const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
-  downloadFile(`${v.name.replace(/\s+/g, "_")}_AutoLogPro.csv`, csv, "text/csv");
+  downloadBlob(new Blob([csv], { type: "text/csv" }), `${v.name.replace(/\s+/g, "_")}_logs.csv`);
 }
 
-function exportJSON() { downloadFile("AutoLogPro_Backup.json", JSON.stringify(state, null, 2), "application/json"); }
+function exportJSON() {
+  downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }), "autologpro_backup.json");
+}
 
-function importJSON(event) {
-  const file = event.target.files[0];
+function importJSON(e) {
+  const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = ev => {
     try {
-      const parsed = JSON.parse(e.target.result);
-      if (parsed && Array.isArray(parsed.vehicles)) { state = parsed; persist(); render(); alert("Backup restored."); }
+      state = JSON.parse(ev.target.result);
+      saveState(); render();
     } catch { alert("Invalid backup file."); }
   };
   reader.readAsText(file);
 }
 
-function downloadFile(filename, content, mime) {
+function downloadBlob(blob, filename) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
 }
@@ -493,54 +594,37 @@ function downloadFile(filename, content, mime) {
 function render() {
   const sel = document.getElementById("vehicleSelect");
   sel.innerHTML = state.vehicles.map(v => `<option value="${v.id}" ${v.id === state.activeId ? "selected" : ""}>${v.name}</option>`).join("");
-  sel.onchange = () => { state.activeId = sel.value; persist(); render(); };
+  sel.onchange = () => { state.activeId = sel.value; saveState(); render(); };
 
-  const v = getActive();
-  document.getElementById("vinInput").value = v.vin || "";
-  const q = (document.getElementById("searchBox").value || "").toLowerCase();
-  const filtered = v.logs.filter(l => [l.category, l.parts, l.notes, l.date].join(" ").toLowerCase().includes(q));
-  const totalSpend = v.logs.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
-
+  const v = getActiveVehicle();
   document.getElementById("statVehicle").textContent = v.name;
-  document.getElementById("statSpecs").textContent = v.engine || (v.vin ? `VIN: ${v.vin}` : "Decode VIN or add vehicle name");
-  document.getElementById("statOdo").textContent = v.odometer.toLocaleString();
-  document.getElementById("statUnit").textContent = v.unit === "km" ? "kilometers" : "miles";
-  document.getElementById("statSpend").textContent = "$" + totalSpend.toFixed(2);
-  document.getElementById("statCount").textContent = `${v.logs.length} record(s)`;
+  document.getElementById("statSpecs").textContent = v.specs || "No engine specs decoded";
+  document.getElementById("statOdo").textContent = Number(v.odometer).toLocaleString();
+  document.getElementById("vinInput").value = v.vin || "";
 
-  const upcoming = v.logs.filter(l => l.dueMileage > 0).sort((a, b) => a.dueMileage - b.dueMileage)[0];
-  if (upcoming) {
-    const diff = upcoming.dueMileage - v.odometer;
-    document.getElementById("statNext").textContent = diff <= 0 ? "OVERDUE" : `${diff.toLocaleString()} ${v.unit}`;
-    document.getElementById("statNextSub").textContent = `${upcoming.category} @ ${upcoming.dueMileage.toLocaleString()} ${v.unit}`;
-  } else {
-    document.getElementById("statNext").textContent = "All Clear";
-    document.getElementById("statNextSub").textContent = "Set an interval when logging";
-  }
+  const vLogs = state.logs.filter(l => l.vehicleId === v.id);
+  const spend = vLogs.reduce((s, l) => s + Number(l.cost || 0), 0);
+  document.getElementById("statSpend").textContent = `$${spend.toFixed(2)}`;
+  document.getElementById("statCount").textContent = `${vLogs.length} record(s)`;
 
-  updatePartsKit();
-
+  const q = document.getElementById("searchBox").value.toLowerCase();
+  const filtered = vLogs.filter(l => `${l.category} ${l.parts} ${l.notes}`.toLowerCase().includes(q));
   const tbody = document.getElementById("logTable");
+
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty">No records yet. Select a maintenance job on the left to see required parts & stores.</td></tr>`;
-    return;
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">No service records found.</td></tr>`;
+  } else {
+    tbody.innerHTML = filtered.map(l => {
+      const nextOdo = l.interval ? l.mileage + l.interval : null;
+      return `<tr>
+        <td><strong>${l.date}</strong><div class="muted">${Number(l.mileage).toLocaleString()} mi</div></td>
+        <td><strong>${l.category}</strong><div class="muted">${l.parts || ""}</div></td>
+        <td>${nextOdo ? `${nextOdo.toLocaleString()} mi` : "—"}</td>
+        <td>$${Number(l.cost).toFixed(2)}</td>
+        <td><button class="btn-sm btn-danger" onclick="deleteLog('${l.id}')">✕</button></td>
+      </tr>`;
+    }).join("");
   }
-  tbody.innerHTML = filtered.map(l => {
-    let badge = `<span class="muted">—</span>`;
-    if (l.dueMileage > 0) {
-      const rem = l.dueMileage - v.odometer;
-      if (rem <= 0) badge = `<span class="badge badge-due">Due (${l.dueMileage.toLocaleString()})</span>`;
-      else if (rem <= 500) badge = `<span class="badge badge-warn">In ${rem.toLocaleString()} ${v.unit}</span>`;
-      else badge = `<span class="badge badge-ok">@ ${l.dueMileage.toLocaleString()}</span>`;
-    }
-    return `<tr>
-      <td><strong>${l.date}</strong><div class="muted">${Number(l.mileage).toLocaleString()} ${v.unit}</div></td>
-      <td><strong>${l.category}</strong>${l.parts ? `<div>${l.parts}</div>` : ""}${l.notes ? `<div class="muted">${l.notes}</div>` : ""}</td>
-      <td>${badge}</td>
-      <td>$${Number(l.cost).toFixed(2)}</td>
-      <td><button class="btn-danger" onclick="deleteLog('${l.id}')">✕</button></td>
-    </tr>`;
-  }).join("");
 }
 
 document.getElementById("logDate").valueAsDate = new Date();
